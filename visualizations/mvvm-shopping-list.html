@@ -1,0 +1,138 @@
+<section id="mvvm-shopping-list" aria-label="Shopping list MVVM cases">
+  <style>
+    #mvvm-shopping-list {
+      display: grid;
+      gap: var(--font-size-base, 14px);
+    }
+    #mvvm-shopping-list .shopping-layout {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--font-size-base, 14px);
+    }
+    #mvvm-shopping-list .shopping-panel {
+      display: grid;
+      align-content: start;
+      gap: calc(var(--font-size-base, 14px) * .5);
+      min-width: 0;
+      border-top: 1px solid var(--border);
+      padding-top: calc(var(--font-size-base, 14px) * .75);
+      overflow-wrap: anywhere;
+    }
+    #mvvm-shopping-list .shopping-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: calc(var(--font-size-base, 14px) * .5);
+    }
+    #mvvm-shopping-list .shopping-form input { min-width: 0; }
+    #mvvm-shopping-list .shopping-form label { grid-column: 1 / -1; }
+    #mvvm-shopping-list ul {
+      display: grid;
+      gap: calc(var(--font-size-base, 14px) * .25);
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    #mvvm-shopping-list .shopping-model {
+      margin-top: calc(var(--font-size-base, 14px) * .5);
+    }
+    #mvvm-shopping-list input:checked + span { text-decoration: line-through; }
+    @media (max-width: 520px) {
+      #mvvm-shopping-list .shopping-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <div class="shopping-layout">
+    <section class="shopping-panel" aria-labelledby="shopping-view-title">
+      <h3 id="shopping-view-title">View · Daftar belanja</h3>
+      <form class="shopping-form" id="shopping-form">
+        <label class="form-label" for="shopping-input">Nama barang</label>
+        <input class="form-control" id="shopping-input" type="text" placeholder="Susu" autocomplete="off">
+        <button class="btn btn-primary" type="submit">Tambah</button>
+      </form>
+      <p class="text-destructive" id="shopping-error" role="alert"></p>
+      <p id="shopping-empty">Daftar masih kosong.</p>
+      <ul id="shopping-items" aria-label="Barang"></ul>
+    </section>
+
+    <section class="shopping-panel" aria-labelledby="shopping-state-title">
+      <h3 id="shopping-state-title">ViewModel · ShoppingListViewModel</h3>
+      <p><code>itemName = <span id="shopping-name-state">""</span></code></p>
+      <p><code>errorMessage = <span id="shopping-error-state">nil</span></code></p>
+      <p><code>items.count = <span id="shopping-count">0</span></code></p>
+      <h3 class="shopping-model">Model · ShoppingItem</h3>
+      <p id="shopping-no-model"><code>items = []</code></p>
+      <ul id="shopping-models" aria-label="Data barang"></ul>
+    </section>
+  </div>
+  <p class="text-small" id="shopping-action" aria-live="polite">Saat app dibuka, View membaca daftar kosong dari ViewModel.</p>
+
+  <script>
+    (() => {
+      const root = document.getElementById('mvvm-shopping-list');
+      const form = root.querySelector('#shopping-form');
+      const input = root.querySelector('#shopping-input');
+      const error = root.querySelector('#shopping-error');
+      const empty = root.querySelector('#shopping-empty');
+      const nameState = root.querySelector('#shopping-name-state');
+      const errorState = root.querySelector('#shopping-error-state');
+      const count = root.querySelector('#shopping-count');
+      const list = root.querySelector('#shopping-items');
+      const models = root.querySelector('#shopping-models');
+      const noModel = root.querySelector('#shopping-no-model');
+      const action = root.querySelector('#shopping-action');
+      const items = [];
+      const missingName = 'Masukkan nama barang.';
+
+      input.addEventListener('input', () => {
+        nameState.textContent = JSON.stringify(input.value);
+      });
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = input.value.trim();
+        if (!name) {
+          error.textContent = missingName;
+          errorState.textContent = JSON.stringify(missingName);
+          action.textContent = 'Tambah → addItem() → errorMessage diisi → View menampilkan pesan.';
+          return;
+        }
+
+        const item = { name, isPurchased: false };
+        items.push(item);
+        input.value = '';
+        nameState.textContent = '""';
+        error.textContent = '';
+        errorState.textContent = 'nil';
+        count.textContent = String(items.length);
+        empty.hidden = true;
+        noModel.hidden = true;
+
+        const row = document.createElement('li');
+        const label = document.createElement('label');
+        label.className = 'form-check';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        const title = document.createElement('span');
+        title.textContent = item.name;
+        label.append(checkbox, title);
+        row.append(label);
+        list.append(row);
+
+        const modelRow = document.createElement('li');
+        const modelCode = document.createElement('code');
+        modelCode.textContent = JSON.stringify(item.name) + ' · isPurchased = false';
+        modelRow.append(modelCode);
+        models.append(modelRow);
+
+        checkbox.addEventListener('change', () => {
+          item.isPurchased = checkbox.checked;
+          modelCode.textContent = JSON.stringify(item.name) + ' · isPurchased = ' + item.isPurchased;
+          action.textContent = 'Ketuk barang → togglePurchased(id:) → View menyesuaikan centang.';
+        });
+
+        action.textContent = 'Tambah → addItem() → ShoppingItem masuk ke items → View menampilkan baris baru.';
+      });
+    })();
+  </script>
+</section>

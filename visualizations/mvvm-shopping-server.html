@@ -1,0 +1,159 @@
+<section id="mvvm-shopping-server" aria-label="Skenario HTTP dan MVVM daftar belanja">
+  <style>
+    #mvvm-shopping-server {
+      display: grid;
+      gap: var(--font-size-base, 14px);
+    }
+    #mvvm-shopping-server .server-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) auto minmax(0, 1fr);
+      gap: calc(var(--font-size-base, 14px) * .75);
+      align-items: start;
+    }
+    #mvvm-shopping-server .server-stage {
+      display: grid;
+      gap: calc(var(--font-size-base, 14px) * .35);
+      border-top: 1px solid var(--border);
+      padding-top: calc(var(--font-size-base, 14px) * .5);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    #mvvm-shopping-server .server-arrow {
+      color: var(--muted-foreground);
+      padding-top: calc(var(--font-size-base, 14px) * .5);
+    }
+    #mvvm-shopping-server .server-arrow-down { display: none; }
+    @media (max-width: 550px) {
+      #mvvm-shopping-server .server-flow { grid-template-columns: 1fr; }
+      #mvvm-shopping-server .server-arrow { padding-top: 0; }
+      #mvvm-shopping-server .server-arrow-side { display: none; }
+      #mvvm-shopping-server .server-arrow-down { display: inline; }
+    }
+  </style>
+
+  <div class="viz-controls" id="shopping-server-cases" role="group" aria-label="Pilih skenario">
+    <button type="button" class="btn" data-case="open" aria-pressed="true">Buka app</button>
+    <button type="button" class="btn" data-case="empty" aria-pressed="false">Input kosong</button>
+    <button type="button" class="btn" data-case="loading" aria-pressed="false">Menunggu server</button>
+    <button type="button" class="btn" data-case="add" aria-pressed="false">Tambah berhasil</button>
+    <button type="button" class="btn" data-case="toggle" aria-pressed="false">Centang barang</button>
+    <button type="button" class="btn" data-case="fail" aria-pressed="false">Request gagal · 500</button>
+    <button type="button" class="btn" data-case="offline" aria-pressed="false">Server offline · 503</button>
+    <button type="button" class="btn" data-case="stopped" aria-pressed="false">Server mati</button>
+    <button type="button" class="btn" data-case="retry" aria-pressed="false">Coba lagi</button>
+  </div>
+
+  <div class="server-flow" aria-live="polite" aria-atomic="true">
+    <section class="server-stage">
+      <h3>View</h3>
+      <code class="text-small">ShoppingListView</code>
+      <p id="shopping-server-view">Daftar masih kosong.</p>
+      <p class="text-small" id="shopping-server-control">Muat ulang daftar</p>
+      <p class="text-destructive" id="shopping-server-error" hidden></p>
+    </section>
+    <span class="server-arrow" aria-hidden="true">
+      <span class="server-arrow-side">⇄</span><span class="server-arrow-down">↕</span>
+    </span>
+    <section class="server-stage">
+      <h3>ViewModel</h3>
+      <code class="text-small">ShoppingListViewModel</code>
+      <p id="shopping-server-method"><code>loadItems()</code></p>
+      <p><code>isLoading = <span id="shopping-server-loading">false</span></code></p>
+      <p><code>canRetry = <span id="shopping-server-retry">false</span></code></p>
+      <p><code id="shopping-server-items">items = []</code></p>
+    </section>
+    <span class="server-arrow" aria-hidden="true">
+      <span class="server-arrow-side">⇄</span><span class="server-arrow-down">↕</span>
+    </span>
+    <section class="server-stage">
+      <h3>Dummy server</h3>
+      <code class="text-small">ShoppingAPI · HTTP</code>
+      <p><code id="shopping-server-request">GET /items</code></p>
+      <p id="shopping-server-response">200 OK · daftar kosong</p>
+    </section>
+  </div>
+  <p class="text-small" id="shopping-server-detail" aria-live="polite">ViewModel memakai daftar yang dikembalikan server saat app dibuka.</p>
+
+  <script>
+    (() => {
+      const root = document.getElementById('mvvm-shopping-server');
+      const buttons = [...root.querySelectorAll('[data-case]')];
+      const fields = Object.fromEntries(
+        ['view', 'control', 'error', 'method', 'loading', 'retry', 'items', 'request', 'response', 'detail']
+          .map(name => [name, root.querySelector('#shopping-server-' + name)])
+      );
+      const cases = {
+        open: {
+          method: 'loadItems()', request: 'GET /items', response: '200 OK · daftar kosong',
+          view: 'Daftar masih kosong.', control: 'Muat ulang daftar',
+          detail: 'ViewModel memakai daftar yang dikembalikan server saat app dibuka.'
+        },
+        empty: {
+          method: 'addItem()', request: 'Request belum dikirim', response: 'Validasi terjadi di app',
+          view: 'Kolom nama barang kosong.', error: 'Masukkan nama barang.',
+          detail: 'ViewModel mengisi errorMessage sebelum memanggil ShoppingAPI.'
+        },
+        loading: {
+          method: 'addItem()', request: 'PUT /items/{id}', response: 'Menunggu respons',
+          view: 'Menunggu server…', control: 'Nama barang: Susu',
+          loading: true, detail: 'ViewModel menyalakan isLoading. Daftar baru berubah setelah server merespons.'
+        },
+        add: {
+          method: 'addItem()', request: 'PUT /items/{id}', response: '200 OK · Susu tersimpan',
+          view: 'Susu · Belum dibeli', control: 'Kolom nama barang kembali kosong.',
+          items: 'items = [Susu] · isPurchased = false',
+          detail: 'ViewModel memakai daftar baru dari server dan mengosongkan kolom nama.'
+        },
+        toggle: {
+          method: 'togglePurchased(id:)', request: 'PUT /items/{id}', response: '200 OK · status diperbarui',
+          view: 'Susu · Sudah dibeli', items: 'items = [Susu] · isPurchased = true',
+          detail: 'View menyesuaikan centang setelah ViewModel menerima status baru dari server.'
+        },
+        fail: {
+          method: 'addItem()', request: 'PUT /items/{id}', response: '500 · gagal sekali',
+          view: 'Nama barang masih berisi Susu.', error: 'Request gagal (HTTP 500).',
+          retry: true, detail: 'Server belum menyimpan Susu. ViewModel menyimpan operasi tambah untuk Coba lagi.'
+        },
+        offline: {
+          method: 'loadItems()', request: 'GET /items', response: '503 · simulasi server offline',
+          view: 'Susu tetap terlihat di daftar.', error: 'Server sedang offline (503).',
+          items: 'items = [Susu] · data sebelumnya', retry: true,
+          detail: 'Setelah menyalakan Server online, Coba lagi akan mengirim permintaan muat ulang.'
+        },
+        stopped: {
+          method: 'loadItems()', request: 'GET /items', response: 'Koneksi gagal sebelum ada respons',
+          view: 'Daftar belum dimuat.', error: 'Server lokal tidak bisa dihubungi. Cek Terminal.',
+          retry: true, detail: 'Proses server berhenti. Jalankan kembali server agar Coba lagi dapat terhubung.'
+        },
+        retry: {
+          method: 'retry()', request: 'PUT /items/{id}', response: '200 OK · ID barang yang sama',
+          view: 'Susu · Belum dibeli', control: 'Kolom nama barang kembali kosong.',
+          items: 'items = [Susu] · isPurchased = false',
+          detail: 'Setelah 500, ViewModel mengulang operasi tambah dengan ID yang sama agar Susu tidak muncul dua kali.'
+        }
+      };
+
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          const selected = cases[button.dataset.case];
+          for (const option of buttons) {
+            option.setAttribute('aria-pressed', String(option === button));
+          }
+
+          fields.view.textContent = selected.view;
+          fields.control.textContent = selected.retry ? 'Coba lagi' : selected.control ?? '';
+          fields.control.hidden = !fields.control.textContent;
+          fields.error.textContent = selected.error ?? '';
+          fields.error.hidden = !selected.error;
+          fields.method.querySelector('code').textContent = selected.method;
+          fields.loading.textContent = String(Boolean(selected.loading));
+          fields.retry.textContent = String(Boolean(selected.retry));
+          fields.items.textContent = selected.items ?? 'items = []';
+          fields.request.textContent = selected.request;
+          fields.response.textContent = selected.response;
+          fields.detail.textContent = selected.detail;
+        });
+      }
+    })();
+  </script>
+</section>

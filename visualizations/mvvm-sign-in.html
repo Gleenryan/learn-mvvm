@@ -1,0 +1,156 @@
+<section id="mvvm-sign-in" aria-label="Arsitektur MVVM untuk Sign in with Apple">
+  <style>
+    #mvvm-sign-in {
+      display: grid;
+      gap: var(--font-size-base, 14px);
+    }
+    #mvvm-sign-in .mvvm-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr) auto minmax(0, .85fr);
+      align-items: start;
+      gap: calc(var(--font-size-base, 14px) * .75);
+    }
+    #mvvm-sign-in .mvvm-layer {
+      min-width: 0;
+      border-top: 2px solid var(--border);
+      padding-top: calc(var(--font-size-base, 14px) * .5);
+      overflow-wrap: anywhere;
+    }
+    #mvvm-sign-in .mvvm-layer h3 {
+      margin-bottom: calc(var(--font-size-base, 14px) * .25);
+    }
+    #mvvm-sign-in .mvvm-values {
+      display: grid;
+      gap: calc(var(--font-size-base, 14px) * .25);
+      margin-top: calc(var(--font-size-base, 14px) * .75);
+    }
+    #mvvm-sign-in .mvvm-arrow {
+      color: var(--muted-foreground);
+      padding-top: calc(var(--font-size-base, 14px) * .5);
+    }
+    #mvvm-sign-in .mvvm-down { display: none; }
+    @media (max-width: 520px) {
+      #mvvm-sign-in .mvvm-flow {
+        grid-template-columns: 1fr;
+        gap: calc(var(--font-size-base, 14px) * .5);
+      }
+      #mvvm-sign-in .mvvm-arrow { padding-top: 0; }
+      #mvvm-sign-in .mvvm-right { display: none; }
+      #mvvm-sign-in .mvvm-down { display: inline; }
+    }
+  </style>
+
+  <div class="viz-controls" role="group" aria-label="Skenario sign in">
+    <button class="btn" type="button" data-case="launch" aria-pressed="true">Buka app</button>
+    <button class="btn" type="button" data-case="success" aria-pressed="false">Apple berhasil</button>
+    <button class="btn" type="button" data-case="demo" aria-pressed="false">Masuk demo</button>
+    <button class="btn" type="button" data-case="failure" aria-pressed="false">Apple gagal</button>
+    <button class="btn" type="button" data-case="canceled" aria-pressed="false">Dibatalkan</button>
+    <button class="btn" type="button" data-case="unexpected" aria-pressed="false">Respons tak dikenal</button>
+    <button class="btn" type="button" data-case="signOut" aria-pressed="false">Keluar</button>
+  </div>
+
+  <div class="mvvm-flow" aria-live="polite">
+    <section class="mvvm-layer" aria-label="View, menampilkan layar">
+      <h3>View</h3>
+      <code class="text-small">SignInView</code>
+      <div class="mvvm-values">
+        <p id="mvvm-screen">Masuk</p>
+        <p class="text-small text-muted" id="mvvm-apple">Masuk dengan Apple</p>
+        <p class="text-small text-muted" id="mvvm-demo">Masuk sebagai pengguna demo</p>
+        <p class="text-small text-muted" id="mvvm-sign-out" hidden>Keluar</p>
+        <p class="text-destructive" id="mvvm-error" hidden></p>
+      </div>
+    </section>
+    <span class="mvvm-arrow" aria-hidden="true">
+      <span class="mvvm-right">⇄</span><span class="mvvm-down">↕</span>
+    </span>
+    <section class="mvvm-layer" aria-label="ViewModel, mengubah keadaan">
+      <h3>ViewModel</h3>
+      <code class="text-small">SignInViewModel</code>
+      <div class="mvvm-values">
+        <p><code>user = <span id="mvvm-user">nil</span></code></p>
+        <p><code>errorMessage = <span id="mvvm-error-state">nil</span></code></p>
+      </div>
+    </section>
+    <span class="mvvm-arrow" aria-hidden="true">
+      <span class="mvvm-right">→</span><span class="mvvm-down">↓</span>
+    </span>
+    <section class="mvvm-layer" aria-label="Model, data pengguna jika sudah masuk">
+      <h3>Model</h3>
+      <code class="text-small">SignedInUser</code>
+      <div class="mvvm-values">
+        <p id="mvvm-model">Tidak ada pengguna aktif</p>
+      </div>
+    </section>
+  </div>
+
+  <p id="mvvm-action" class="text-small" aria-live="polite">View membuat ViewModel baru. Nilai awal user adalah nil, jadi layar menampilkan dua pilihan masuk.</p>
+
+  <script>
+    (() => {
+      const root = document.getElementById('mvvm-sign-in');
+      const buttons = [...root.querySelectorAll('[data-case]')];
+      const screen = root.querySelector('#mvvm-screen');
+      const appleButton = root.querySelector('#mvvm-apple');
+      const demoButton = root.querySelector('#mvvm-demo');
+      const signOutButton = root.querySelector('#mvvm-sign-out');
+      const error = root.querySelector('#mvvm-error');
+      const user = root.querySelector('#mvvm-user');
+      const errorState = root.querySelector('#mvvm-error-state');
+      const model = root.querySelector('#mvvm-model');
+      const action = root.querySelector('#mvvm-action');
+
+      const cases = {
+        launch: {
+          action: 'View membuat ViewModel baru. Nilai awal user adalah nil, jadi layar menampilkan dua pilihan masuk.'
+        },
+        success: {
+          userID: 'contoh-id-apple',
+          action: 'View meneruskan hasil Apple ke handleAppleSignIn(). ViewModel memakai ID dari Apple untuk membuat SignedInUser lewat signIn(userID:).'
+        },
+        demo: {
+          userID: 'demo-user',
+          action: 'View memanggil signInDemo(). ViewModel memakai ID demo-user untuk membuat SignedInUser lewat signIn(userID:).'
+        },
+        failure: {
+          error: 'Masuk dengan Apple gagal. Coba lagi.',
+          action: 'ViewModel mengisi pesan error. View menampilkannya di bawah kedua pilihan masuk.'
+        },
+        canceled: {
+          action: 'Saat kamu menutup dialog Apple, ViewModel mengosongkan pesan error. Kamu tetap di layar masuk.'
+        },
+        unexpected: {
+          error: 'Respons dari Apple tidak dikenali.',
+          action: 'Apple mengembalikan hasil sukses, tetapi jenis data di dalamnya berbeda dari yang ViewModel harapkan.'
+        },
+        signOut: {
+          action: 'View memanggil signOut(). ViewModel mengosongkan user dan errorMessage, lalu layar kembali ke Masuk.'
+        }
+      };
+
+      for (const choice of buttons) {
+        choice.addEventListener('click', () => {
+          const selected = cases[choice.dataset.case];
+          const signedIn = Boolean(selected.userID);
+          for (const option of buttons) {
+            option.setAttribute('aria-pressed', String(option === choice));
+          }
+
+          screen.textContent = signedIn ? 'Kamu sudah masuk' : 'Masuk';
+          appleButton.hidden = signedIn;
+          demoButton.hidden = signedIn;
+          signOutButton.hidden = !signedIn;
+          error.textContent = selected.error ?? '';
+          error.hidden = !selected.error;
+          user.textContent = signedIn ? 'SignedInUser' : 'nil';
+          errorState.textContent = selected.error ? 'berisi pesan' : 'nil';
+          const modelValue = document.createElement(signedIn ? 'code' : 'span');
+          modelValue.textContent = signedIn ? 'id = "' + selected.userID + '"' : 'Tidak ada pengguna aktif';
+          model.replaceChildren(modelValue);
+          action.textContent = selected.action;
+        });
+      }
+    })();
+  </script>
+</section>
